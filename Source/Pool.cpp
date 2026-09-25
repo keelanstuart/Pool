@@ -218,7 +218,7 @@ public:
 				if (m_Tasks.empty())
 					break;
 			
-				Task task = std::move(m_Tasks.front());
+				task = std::move(m_Tasks.front());
 				m_Tasks.pop_front();
 			}
 
