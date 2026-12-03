@@ -1,0 +1,21 @@
+{
+  "name": "Pool",
+  "tagline": "Flexible, x-platform concurrency. Dive in!",
+  "glyph": "'",
+  "glyphFontFamily": "Webdings",
+  "glyphFontSize": 51,
+  "glyphWeight": "280",
+  "glyphColor": "foreground",
+  "glyphAsPath": true,
+  "screenshots": ["Screenie.png"],
+  "background": "#507777",
+  "foreground": "#E6EDF3",
+  "accent": "#80BBBB",
+  "accent2": "#326464",
+  "holdSeconds": 4,
+  "transitionSeconds": 0.8,
+  "fit": "cover",
+  "animation": "fade",
+  "borderWidth": 6,
+  "output": "Pool.RepoCard.svg"
+}
