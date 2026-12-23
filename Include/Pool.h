@@ -106,5 +106,10 @@ namespace pool
 		POOL_API static IThreadPool* Create(size_t threads_per_core, int core_count_adjustment);
 		POOL_API static IThreadPool* Create(size_t thread_count);
 
+	protected:
+
+		// Use Release(); the destructor is protected so nobody deletes through the interface
+		virtual ~IThreadPool() = default;
+
 	};
 }

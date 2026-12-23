@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)  # PROJECT_IS_TOP_LEVEL
 project(Pool LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -31,8 +31,19 @@ endif()
 # When Pool is included by mqme, CMAKE_SOURCE_DIR refers to the
 # mqme root. When Pool is built by itself, it refers to the Pool root.
 #
-set(POOL_BIN_DIRECTORY "${CMAKE_SOURCE_DIR}/bin")
-set(POOL_LIB_DIRECTORY "${CMAKE_SOURCE_DIR}/lib")
+if(NOT DEFINED POOL_BIN_DIRECTORY)
+  if(PROJECT_IS_TOP_LEVEL)
+    set(POOL_BIN_DIRECTORY "${CMAKE_SOURCE_DIR}/bin")
+    set(POOL_LIB_DIRECTORY "${CMAKE_SOURCE_DIR}/lib")
+  else()
+    # Included by another project (add_subdirectory / FetchContent): keep
+    # outputs in the build tree instead of writing into the parent's sources.
+    set(POOL_BIN_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+    set(POOL_LIB_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+  endif()
+endif()
+
+find_package(Threads REQUIRED)
 
 set(POOL_SOURCES
   Source/Pool.cpp
@@ -47,6 +58,11 @@ function(configure_pool_target target static_library)
   target_compile_features(${target}
     PUBLIC
       cxx_std_20
+  )
+
+  target_link_libraries(${target}
+    PUBLIC
+      Threads::Threads
   )
 
   if(static_library)
@@ -127,4 +143,13 @@ if(POOL_BUILD_STATIC)
   )
 
   configure_pool_target(Pool_static TRUE)
+endif()
+#
+# Stress test (optional): cmake -DPOOL_BUILD_TESTS=ON, then run PoolStress
+#
+option(POOL_BUILD_TESTS "Build the Pool stress test" OFF)
+
+if(POOL_BUILD_TESTS)
+  add_executable(PoolStress Tests/PoolStress.cpp)
+  target_link_libraries(PoolStress PRIVATE $<IF:$<TARGET_EXISTS:Pool_static>,Pool_static,Pool>)
 endif()

@@ -86,9 +86,14 @@ public:
 
     virtual ~ThreadPool()
 	{
-		m_Stopping = true;
 		PurgeAllPendingTasks();
 		WaitForAllTasks();
+
+		{
+			// Set under the lock, so a worker that is about to wait cannot miss it
+			std::lock_guard<std::mutex> lock(m_Mutex);
+			m_Stopping = true;
+		}
 
 		m_WorkCondition.notify_all();
         
@@ -172,9 +177,10 @@ public:
 
         std::unique_lock<std::mutex> lock(m_Mutex);
 
+		// Done means nothing queued AND nothing still running
 		auto done = [&]()
 		{
-			return m_Tasks.empty();
+			return m_Tasks.empty() && (m_Active == 0);
 		};
 
 		if (milliseconds == std::numeric_limits<uint32_t>::max())
@@ -243,7 +249,17 @@ private:
 
 		do
 		{
-			result = task.m_Func(task.m_TaskNumber);
+			try
+			{
+				result = task.m_Func(task.m_TaskNumber);
+			}
+			catch (...)
+			{
+				// An exception escaping a worker thread would call std::terminate, and a
+				// blocking RunTask would never see its count reach zero. Treat it as done;
+				// tasks that need to report errors should catch and record them.
+				result = TaskReturn::OK;
+			}
 		}
 		while ((result == TaskReturn::RERUN) && !m_Stopping);
 
@@ -283,11 +299,17 @@ private:
 			
 			Task task = std::move(m_Tasks.front());
 			m_Tasks.pop_front();
+			m_Active++;
 			lock.unlock();
 
 			Execute(task);
 
-			if (m_Tasks.empty())
+			lock.lock();
+			m_Active--;
+			const bool idle = m_Tasks.empty() && (m_Active == 0);
+			lock.unlock();
+
+			if (idle)
 				m_IdleCondition.notify_all();
 		}
     }
@@ -298,7 +320,10 @@ private:
     std::mutex m_Mutex;
     std::condition_variable m_WorkCondition;
     std::condition_variable m_IdleCondition;
-    bool m_Stopping = false;
+    std::atomic<bool> m_Stopping{false};
+
+    // Tasks taken from the queue and not yet finished (WaitForAllTasks waits for these too)
+    size_t m_Active = 0;
 };
 
 
